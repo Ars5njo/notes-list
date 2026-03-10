@@ -11,6 +11,10 @@
         <attr name="bodyBackgroundColor" format="color" />
         <attr name="bodyTextColor" format="color" />
 
+        <!-- read state -->
+        <attr name="readBackgroundColor" format="color" />
+        <attr name="readTextColor" format="color" />
+
         <!-- Icon -->
         <attr name="importantIconColor" format="color" />
 
@@ -20,6 +24,11 @@
         <!-- Shape -->
         <attr name="noteCornerRadius" format="dimension" />
 
+    </declare-styleable>
+
+    <declare-styleable name="NoteStackView">
+        <attr name="stackSpacing" format="dimension" />
+        <attr name="stackMaxVisible" format="integer" />
     </declare-styleable>
 
 </resources>

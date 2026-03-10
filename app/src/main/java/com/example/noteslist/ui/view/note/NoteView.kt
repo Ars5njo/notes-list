@@ -3,22 +3,22 @@ package com.example.noteslist.ui.view.note
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.Typeface
-import android.util.AttributeSet
-import android.view.View
-import com.example.noteslist.R
-import com.example.noteslist.ui.view.note.model.NoteUiModel
 import android.graphics.Path
-import kotlin.math.cos
-import kotlin.math.sin
-import android.text.TextUtils
+import android.graphics.Shader
+import android.graphics.Typeface
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
-import android.graphics.LinearGradient
-import android.graphics.Shader
+import android.text.TextUtils
+import android.util.AttributeSet
+import android.view.View
 import androidx.core.graphics.withTranslation
+import com.example.noteslist.R
+import com.example.noteslist.ui.view.note.model.NoteUiModel
+import kotlin.math.cos
+import kotlin.math.sin
 import com.example.noteslist.ui.utils.dp
 import com.example.noteslist.ui.utils.sp
 
@@ -86,7 +86,9 @@ class NoteView @JvmOverloads constructor(
     }
 
     init {
-        val styledAttributes = context.obtainStyledAttributes(attrs, R.styleable.NoteView, defStyleAttr, 0)
+        val styledAttributes =
+            context.obtainStyledAttributes(attrs, R.styleable.NoteView, defStyleAttr, 0)
+
         try {
             headerBackgroundColor = styledAttributes.getColor(
                 R.styleable.NoteView_headerBackgroundColor,
@@ -450,6 +452,14 @@ class NoteView @JvmOverloads constructor(
         timeTextPaint.color = bodyTextColor
         indicatorPaint.color = indicatorColor
         importantPaint.color = importantIconColor
+    }
+
+    fun toggleRead() {
+        setReadInternal(!isRead, notify = true)
+    }
+
+    fun setRead(read: Boolean) {
+        setReadInternal(read, notify = true)
     }
 
     private fun setReadInternal(newValue: Boolean, notify: Boolean) {
