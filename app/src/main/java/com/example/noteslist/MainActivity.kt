@@ -5,8 +5,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import com.example.noteslist.ui.view.note.NoteView
 import com.example.noteslist.di.NoteComponent
+import com.example.noteslist.ui.view.note.NoteStackView
 
 class MainActivity : AppCompatActivity() {
     private val component = NoteComponent.provide()
@@ -18,7 +18,20 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         setContentView(R.layout.activity_main)
 
-        setupNoteView()
+        val noteStackView = findViewById<NoteStackView>(R.id.noteStackView)
+
+        renderNotes(noteStackView)
+
+        noteStackView.onNoteChanged = noteChanged@ { updatedUi ->
+            val current = repository.getNotes().find { note ->
+                note.createdAt == updatedUi.createdAt
+            } ?: return@noteChanged
+
+            val updatedDomain = current.copy(isRead = updatedUi.isRead)
+            repository.update(note = updatedDomain)
+
+            renderNotes(noteStackView)
+        }
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -27,13 +40,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun setupNoteView() {
-        val noteView = findViewById<NoteView>(R.id.noteView)
-        val firstNote = repository.getNotes().first()
-
-        noteView.setNote(mapper.mapToUi(firstNote))
-        noteView.onNoteChanged = { updatedUiModel ->
-            repository.update(firstNote.copy(isRead = updatedUiModel.isRead))
-        }
+    private fun renderNotes(noteStackView: NoteStackView) {
+        val notesUi = repository.getNotes().map(mapper::mapToUi)
+        noteStackView.setNotes(notesUi)
     }
 }

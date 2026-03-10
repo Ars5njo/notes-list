@@ -43,58 +43,58 @@ class TempNotesRepository : NotesRepository {
             isRead = false,
             isImportant = false
         ),
-        Note(
-            id = 5,
-            title = "Сделать тренировку",
-            text = "30 минут кардио",
-            createdAt = LocalDateTime.of(2026, 2, 12, 9, 45),
-            isRead = true,
-            isImportant = false
-        ),
-
-        // ===== 11.02.2026 =====
-        Note(
-            id = 6,
-            title = "Оплатить интернет",
-            text = "Проверить автоплатёж",
-            createdAt = LocalDateTime.of(2026, 2, 11, 18, 0),
-            isRead = false,
-            isImportant = true
-        ),
-        Note(
-            id = 7,
-            title = "Прочитать статью",
-            text = "Про кастомные View",
-            createdAt = LocalDateTime.of(2026, 2, 11, 16, 20),
-            isRead = true,
-            isImportant = false
-        ),
-        Note(
-            id = 8,
-            title = "Убраться дома",
-            text = "Пропылесосить и вытереть пыль",
-            createdAt = LocalDateTime.of(2026, 2, 11, 14, 10),
-            isRead = false,
-            isImportant = false
-        ),
-
-        // ===== 10.02.2026 =====
-        Note(
-            id = 9,
-            title = "Записаться к врачу",
-            text = "Позвонить в клинику",
-            createdAt = LocalDateTime.of(2026, 2, 10, 12, 0),
-            isRead = false,
-            isImportant = true
-        ),
-        Note(
-            id = 10,
-            title = "Почитать книгу",
-            text = "Минимум 20 страниц",
-            createdAt = LocalDateTime.of(2026, 2, 10, 10, 30),
-            isRead = true,
-            isImportant = false
-        )
+//        Note(
+//            id = 5,
+//            title = "Сделать тренировку",
+//            text = "30 минут кардио",
+//            createdAt = LocalDateTime.of(2026, 2, 12, 9, 45),
+//            isRead = true,
+//            isImportant = false
+//        ),
+//
+//        // ===== 11.02.2026 =====
+//        Note(
+//            id = 6,
+//            title = "Оплатить интернет",
+//            text = "Проверить автоплатёж",
+//            createdAt = LocalDateTime.of(2026, 2, 11, 18, 0),
+//            isRead = false,
+//            isImportant = true
+//        ),
+//        Note(
+//            id = 7,
+//            title = "Прочитать статью",
+//            text = "Про кастомные View",
+//            createdAt = LocalDateTime.of(2026, 2, 11, 16, 20),
+//            isRead = true,
+//            isImportant = false
+//        ),
+//        Note(
+//            id = 8,
+//            title = "Убраться дома",
+//            text = "Пропылесосить и вытереть пыль",
+//            createdAt = LocalDateTime.of(2026, 2, 11, 14, 10),
+//            isRead = false,
+//            isImportant = false
+//        ),
+//
+//        // ===== 10.02.2026 =====
+//        Note(
+//            id = 9,
+//            title = "Записаться к врачу",
+//            text = "Позвонить в клинику",
+//            createdAt = LocalDateTime.of(2026, 2, 10, 12, 0),
+//            isRead = false,
+//            isImportant = true
+//        ),
+//        Note(
+//            id = 10,
+//            title = "Почитать книгу",
+//            text = "Минимум 20 страниц",
+//            createdAt = LocalDateTime.of(2026, 2, 10, 10, 30),
+//            isRead = true,
+//            isImportant = false
+//        )
     )
 
     override fun getNotes(): List<Note> =

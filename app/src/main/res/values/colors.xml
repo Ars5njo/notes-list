@@ -15,7 +15,6 @@
     <!-- Note: read -->
     <color name="note_header_bg_read">#74738C</color>
     <color name="note_header_text_read">#EBEBEE</color>
-
     <color name="note_body_bg_read">#74738C</color>
     <color name="note_body_text_read">#EBEBEE</color>
 
@@ -25,5 +24,7 @@
 
     <!-- Important icon -->
     <color name="note_star_tint">#87830A</color>
+
+    <color name="note_collapse_color">#3033D4</color>
 
 </resources>
