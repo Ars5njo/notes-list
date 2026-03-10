@@ -5,16 +5,35 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.example.noteslist.ui.view.note.NoteView
+import com.example.noteslist.di.NoteComponent
 
 class MainActivity : AppCompatActivity() {
+    private val component = NoteComponent.provide()
+    private val repository by lazy { component.repository }
+    private val mapper by lazy { component.mapper }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContentView(R.layout.activity_main)
+
+        setupNoteView()
+
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
             insets
+        }
+    }
+
+    private fun setupNoteView() {
+        val noteView = findViewById<NoteView>(R.id.noteView)
+        val firstNote = repository.getNotes().first()
+
+        noteView.setNote(mapper.mapToUi(firstNote))
+        noteView.onNoteChanged = { updatedUiModel ->
+            repository.update(firstNote.copy(isRead = updatedUiModel.isRead))
         }
     }
 }

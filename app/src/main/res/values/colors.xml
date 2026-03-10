@@ -1,5 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+
+    <!-- Base -->
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+
+    <!-- Note: Not read -->
+    <color name="note_header_bg_not_read">#4346F3</color>
+    <color name="note_header_text_not_read">#DCDAFF</color>
+
+    <color name="note_body_bg_not_read">#DCDAFF</color>
+    <color name="note_body_text_not_read">#3033D4</color>
+
+    <!-- Note: read -->
+    <color name="note_header_bg_read">#74738C</color>
+    <color name="note_header_text_read">#EBEBEE</color>
+
+    <color name="note_body_bg_read">#74738C</color>
+    <color name="note_body_text_read">#EBEBEE</color>
+
+    <!-- Indicators -->
+    <color name="note_indicator_not_read">#74738C</color>
+    <color name="note_indicator_read">#32823B</color>
+
+    <!-- Important icon -->
+    <color name="note_star_tint">#87830A</color>
+
 </resources>

@@ -1,6 +1,6 @@
 # Gradle files
 .gradle/
-build/
+**/build/
 allure-results/
 # Local configuration file (sdk path, etc)
 local.properties
@@ -17,7 +17,7 @@ output.json
 
 # IntelliJ
 *.iml
-.idea/*
+.idea/
 !.idea/vcs.xml
 misc.xml
 deploymentTargetDropDown.xml
