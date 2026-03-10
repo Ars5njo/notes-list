@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="NoteStyle" />
+
+    <style name="NoteStyle.NotRead" parent="NoteStyle">
+        <item name="headerBackgroundColor">@color/note_header_bg_not_read</item>
+        <item name="headerTextColor">@color/note_header_text_not_read</item>
+
+        <item name="bodyBackgroundColor">@color/note_body_bg_not_read</item>
+        <item name="bodyTextColor">@color/note_body_text_not_read</item>
+
+        <item name="importantIconColor">@color/note_star_tint</item>
+
+        <item name="indicatorColor">@color/note_indicator_not_read</item>
+
+        <item name="noteCornerRadius">20dp</item>
+    </style>
+
+    <style name="NoteStyle.Read" parent="NoteStyle">
+        <item name="headerBackgroundColor">@color/note_header_bg_read</item>
+        <item name="headerTextColor">@color/note_header_text_read</item>
+
+        <item name="bodyBackgroundColor">@color/note_body_bg_read</item>
+        <item name="bodyTextColor">@color/note_body_text_read</item>
+
+        <item name="importantIconColor">@color/note_star_tint</item>
+
+        <item name="indicatorColor">@color/note_indicator_read</item>
+
+        <item name="noteCornerRadius">20dp</item>
+    </style>
+
+</resources>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <declare-styleable name="NoteView">
+
+        <!-- Header -->
+        <attr name="headerBackgroundColor" format="color" />
+        <attr name="headerTextColor" format="color" />
+
+        <!-- Body -->
+        <attr name="bodyBackgroundColor" format="color" />
+        <attr name="bodyTextColor" format="color" />
+
+        <!-- Icon -->
+        <attr name="importantIconColor" format="color" />
+
+        <!-- Indicator -->
+        <attr name="indicatorColor" format="color" />
+
+        <!-- Shape -->
+        <attr name="noteCornerRadius" format="dimension" />
+
+    </declare-styleable>
+
+</resources>
