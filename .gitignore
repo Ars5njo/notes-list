@@ -3,4 +3,6 @@
 **/build/
 local.properties
 .DS_Store
-./.kotlin
+./.kotlin.gradle-user/
+.gradle-user/
+.kotlin/

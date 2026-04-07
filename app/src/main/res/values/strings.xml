@@ -3,4 +3,28 @@
     <string name="testview">TestView</string>
 
     <string name="note_stack_collapse">Свернуть</string>
+    <string name="note_list_add_note">Создать заметку</string>
+
+    <string name="note_editor_create_screen_title">Новая заметка</string>
+    <string name="note_editor_edit_screen_title">Редактирование заметки</string>
+    <string name="note_editor_back">Назад</string>
+    <string name="note_editor_title_label">Заголовок</string>
+    <string name="note_editor_content_label">Текст заметки</string>
+    <string name="note_editor_important_label">Важно</string>
+    <string name="note_editor_read_label">Прочитана</string>
+    <string name="note_editor_add_action">Добавить</string>
+    <string name="note_editor_save_action">Сохранить</string>
+    <string name="note_editor_title_error">необходимо заполнить</string>
+    <string name="note_editor_created_at_value">Создана: %1$s</string>
+    <string name="note_editor_placeholder">Выберите заметку слева или создайте новую через кнопку добавления.</string>
+
+    <string name="notes_discard_changes_dialog_title">Потерять изменения?</string>
+    <string name="notes_discard_changes_dialog_message">Несохраненные изменения будут потеряны.</string>
+    <string name="notes_discard_changes_dialog_positive_action">Выйти без сохранения</string>
+    <string name="notes_discard_changes_dialog_negative_action">Остаться</string>
+
+    <string name="notes_exit_dialog_title">Выйти из приложения?</string>
+    <string name="notes_exit_dialog_message">Текущий экран списка будет закрыт.</string>
+    <string name="notes_exit_dialog_positive_action">Да</string>
+    <string name="notes_exit_dialog_negative_action">Нет</string>
 </resources>
