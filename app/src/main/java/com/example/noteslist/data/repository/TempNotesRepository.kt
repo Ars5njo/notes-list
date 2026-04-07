@@ -1,12 +1,14 @@
 package com.example.noteslist.data.repository
 
 import com.example.noteslist.domain.model.Note
+import com.example.noteslist.domain.repository.NotesRepository
 import java.time.LocalDateTime
 
 class TempNotesRepository : NotesRepository {
 
     private companion object {
         const val NOTE_NOT_FOUND_INDEX = -1
+        const val EMPTY_ID = 0L
     }
 
     private val notes = mutableListOf(
@@ -100,10 +102,21 @@ class TempNotesRepository : NotesRepository {
     override fun getNotes(): List<Note> =
         notes.sortedByDescending { it.createdAt }
 
+    override fun create(note: Note): Note {
+        val newNote = note.copy(
+            id = generateNextId().takeIf { note.id == EMPTY_ID } ?: note.id
+        )
+        notes.add(newNote)
+        return newNote
+    }
+
     override fun update(note: Note) {
         val noteIndex = notes.indexOfFirst { it.id == note.id }
         if (noteIndex != NOTE_NOT_FOUND_INDEX) {
             notes[noteIndex] = note
         }
     }
+
+    private fun generateNextId(): Long =
+        (notes.maxOfOrNull { it.id } ?: 0L) + 1L
 }
