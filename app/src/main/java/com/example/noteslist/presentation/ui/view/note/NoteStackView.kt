@@ -1,12 +1,18 @@
 package com.example.noteslist.presentation.ui.view.note
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.Context
 import android.util.AttributeSet
+import android.view.MotionEvent
 import android.view.ViewGroup
+import android.view.animation.PathInterpolator
 import androidx.appcompat.widget.AppCompatTextView
 import com.example.noteslist.R
 import com.example.noteslist.presentation.ui.view.note.model.NoteUiModel
 import com.example.noteslist.presentation.ui.utils.dp
+import kotlin.math.roundToInt
 
 class NoteStackView @JvmOverloads constructor(
     context: Context,
@@ -14,16 +20,47 @@ class NoteStackView @JvmOverloads constructor(
     defStyleAttr: Int = 0
 ) : ViewGroup(context, attrs, defStyleAttr) {
 
+    private data class AnimatedNoteItem(
+        val view: NoteView,
+        val expandedHeight: Int,
+        val collapsedHeight: Int
+    )
+
+    private companion object {
+        const val BASE_DURATION_MS = 180L
+        const val STEP_DURATION_MS = 35L
+        const val MAX_DURATION_MS = 700L
+        const val ITEM_DELAY_MS = 20L
+        const val COLLAPSE_BUTTON_DELAY_MS = 100L
+        const val COLLAPSE_BUTTON_ANIM_DURATION_MS = 200L
+    }
+
     private var stackSpacingPx = dp(20)
     private var stackMaxVisible = 3
+    private val noteHeaderHeightPx = dp(44)
 
     private var allNotes: List<NoteUiModel> = emptyList()
     private var isExpanded = false
+    private var isAnimating = false
+
+    private val stackInterpolator = PathInterpolator(0.4f, 0.1f, 0.2f, 1f)
+
+    private val animatedNotes = mutableListOf<AnimatedNoteItem>()
+    private var animatedHeights = IntArray(0)
+    private var animatedGaps = IntArray(0)
+
+    private var collapseButtonProgress = 0f
+    private var stackAnimator: ValueAnimator? = null
+    private var collapseButtonAnimator: ValueAnimator? = null
+    private var collapseButtonShowRunnable: Runnable? = null
 
     private val collapseTextView = AppCompatTextView(context).apply {
         text = context.getString(R.string.note_stack_collapse)
         textSize = 16f
         setTextColor(context.getColor(R.color.note_collapse_color))
+        alpha = 0f
+        scaleX = 0.7f
+        scaleY = 0.7f
 
         setOnClickListener {
             collapse()
@@ -64,28 +101,59 @@ class NoteStackView @JvmOverloads constructor(
     }
 
     fun setNotes(notes: List<NoteUiModel>) {
+        cancelAnimations()
         allNotes = notes.sortedByDescending { it.createdAt }
-        rebuildChildren()
+        rebuildChildrenForCurrentState()
     }
 
     fun expand() {
-        if (isExpanded) return
+        if (isExpanded || isAnimating || allNotes.size <= 1) return
+        if (measuredWidth == 0) {
+            isExpanded = true
+            rebuildChildrenForCurrentState()
+            return
+        }
+
         isExpanded = true
-        rebuildChildren()
+        prepareExpandedChildren(collapseButtonProgress = 0f)
+        startStackAnimation(expanding = true)
     }
 
     fun collapse() {
-        if (!isExpanded) return
-        isExpanded = false
-        rebuildChildren()
+        if (!isExpanded || isAnimating) return
+        if (measuredWidth == 0) {
+            isExpanded = false
+            rebuildChildrenForCurrentState()
+            return
+        }
+
+        prepareExpandedChildren(collapseButtonProgress = 1f)
+        startStackAnimation(expanding = false)
     }
 
     fun toggle() {
         if (isExpanded) collapse() else expand()
     }
 
-    private fun rebuildChildren() {
+    override fun onDetachedFromWindow() {
+        cancelAnimations()
+        super.onDetachedFromWindow()
+    }
+
+    override fun onInterceptTouchEvent(ev: MotionEvent?): Boolean {
+        return isAnimating || super.onInterceptTouchEvent(ev)
+    }
+
+    override fun onTouchEvent(event: MotionEvent?): Boolean {
+        return isAnimating || super.onTouchEvent(event)
+    }
+
+    private fun rebuildChildrenForCurrentState() {
         removeAllViews()
+        animatedNotes.clear()
+        animatedHeights = IntArray(0)
+        animatedGaps = IntArray(0)
+        resetCollapseButtonVisuals(progress = if (isExpanded && allNotes.size > 1) 1f else 0f)
 
         if (allNotes.isEmpty()) {
             requestLayout()
@@ -94,10 +162,7 @@ class NoteStackView @JvmOverloads constructor(
         }
 
         if (isExpanded) {
-            allNotes.forEach { note ->
-                addView(createNoteView(note, NoteViewMode.FULL))
-            }
-
+            addExpandedChildren()
             if (allNotes.size > 1) {
                 addView(collapseTextView)
             }
@@ -115,8 +180,254 @@ class NoteStackView @JvmOverloads constructor(
             }
         }
 
+        updateInteractionEnabled(enabled = !isAnimating)
         requestLayout()
         invalidate()
+    }
+
+    private fun addExpandedChildren() {
+        allNotes.forEach { note ->
+            addView(createNoteView(note, NoteViewMode.FULL))
+        }
+    }
+
+    private fun prepareExpandedChildren(collapseButtonProgress: Float) {
+        removeAllViews()
+        animatedNotes.clear()
+        resetCollapseButtonVisuals(progress = collapseButtonProgress)
+
+        allNotes.forEach { note ->
+            val noteView = createNoteView(note, NoteViewMode.FULL)
+            addView(noteView)
+        }
+
+        if (allNotes.size > 1) {
+            addView(collapseTextView)
+        }
+
+        measureAnimationChildren()
+        buildAnimatedNotes()
+    }
+
+    private fun buildAnimatedNotes() {
+        val noteViews = (0 until childCount)
+            .map { getChildAt(it) }
+            .filterIsInstance<NoteView>()
+
+        val collapsedVisibleCount = minOf(allNotes.size, stackMaxVisible)
+
+        animatedNotes.clear()
+        noteViews.forEachIndexed { index, noteView ->
+            val collapsedHeight = when {
+                index < collapsedVisibleCount - 1 -> noteHeaderHeightPx
+                index == collapsedVisibleCount - 1 -> noteView.measuredHeight
+                else -> 0
+            }
+
+            animatedNotes += AnimatedNoteItem(
+                view = noteView,
+                expandedHeight = noteView.measuredHeight,
+                collapsedHeight = collapsedHeight
+            )
+        }
+
+        animatedHeights = IntArray(animatedNotes.size)
+        animatedGaps = IntArray(animatedNotes.size)
+    }
+
+    private fun measureAnimationChildren() {
+        val contentWidth = (measuredWidth - paddingLeft - paddingRight).coerceAtLeast(0)
+        val childWidthSpec = MeasureSpec.makeMeasureSpec(contentWidth, MeasureSpec.EXACTLY)
+        val childHeightSpec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+        val collapseWidthSpec = MeasureSpec.makeMeasureSpec(contentWidth, MeasureSpec.AT_MOST)
+
+        for (index in 0 until childCount) {
+            val child = getChildAt(index)
+            if (child === collapseTextView) {
+                child.measure(collapseWidthSpec, childHeightSpec)
+            } else {
+                child.measure(childWidthSpec, childHeightSpec)
+            }
+        }
+    }
+
+    private fun startStackAnimation(expanding: Boolean) {
+        cancelAnimations()
+
+        isAnimating = true
+        updateInteractionEnabled(enabled = false)
+
+        val noteCount = animatedNotes.size
+        val totalDurationMs = calculateTotalDuration(noteCount)
+        val lastItemDelayMs = ((noteCount - 1).coerceAtLeast(0) * ITEM_DELAY_MS)
+        val movementDurationMs = (totalDurationMs - lastItemDelayMs).coerceAtLeast(1L)
+
+        if (!expanding) {
+            resetCollapseButtonVisuals(progress = 1f)
+        } else {
+            resetCollapseButtonVisuals(progress = 0f)
+        }
+
+        stackAnimator = ValueAnimator.ofFloat(0f, totalDurationMs.toFloat()).apply {
+            duration = totalDurationMs
+
+            addUpdateListener { animator ->
+                val elapsedMs = animator.animatedValue as Float
+                updateAnimatedLayout(
+                    elapsedMs = elapsedMs,
+                    movementDurationMs = movementDurationMs,
+                    expanding = expanding
+                )
+            }
+
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationStart(animation: Animator) {
+                    if (expanding) {
+                        updateAnimatedLayout(
+                            elapsedMs = 0f,
+                            movementDurationMs = movementDurationMs,
+                            expanding = true
+                        )
+                    } else {
+                        updateAnimatedLayout(
+                            elapsedMs = 0f,
+                            movementDurationMs = movementDurationMs,
+                            expanding = false
+                        )
+                    }
+                }
+
+                override fun onAnimationEnd(animation: Animator) {
+                    stackAnimator = null
+                    if (expanding) {
+                        scheduleCollapseButtonReveal()
+                    } else {
+                        isExpanded = false
+                        isAnimating = false
+                        rebuildChildrenForCurrentState()
+                    }
+                }
+            })
+
+            start()
+        }
+    }
+
+    private fun updateAnimatedLayout(
+        elapsedMs: Float,
+        movementDurationMs: Long,
+        expanding: Boolean
+    ) {
+        animatedNotes.forEachIndexed { index, item ->
+            val delayedElapsedMs = elapsedMs - index * ITEM_DELAY_MS
+            val rawProgress = (delayedElapsedMs / movementDurationMs.toFloat())
+                .coerceIn(0f, 1f)
+            val progress = stackInterpolator.getInterpolation(rawProgress)
+
+            val startHeight = if (expanding) item.collapsedHeight else item.expandedHeight
+            val endHeight = if (expanding) item.expandedHeight else item.collapsedHeight
+
+            val startGap = if (expanding) 0 else if (index == 0) 0 else stackSpacingPx
+            val endGap = if (expanding) {
+                if (index == 0) 0 else stackSpacingPx
+            } else {
+                0
+            }
+
+            animatedHeights[index] = lerp(startHeight, endHeight, progress)
+            animatedGaps[index] = lerp(startGap, endGap, progress)
+        }
+
+        if (!expanding) {
+            val globalProgress = (elapsedMs / calculateTotalDuration(animatedNotes.size).toFloat())
+                .coerceIn(0f, 1f)
+            val easedButtonProgress = 1f - stackInterpolator.getInterpolation(globalProgress)
+            resetCollapseButtonVisuals(progress = easedButtonProgress)
+        }
+
+        requestLayout()
+        invalidate()
+    }
+
+    private fun scheduleCollapseButtonReveal() {
+        if (allNotes.size <= 1) {
+            isAnimating = false
+            rebuildChildrenForCurrentState()
+            return
+        }
+
+        collapseButtonShowRunnable = Runnable {
+            startCollapseButtonRevealAnimation()
+        }.also { runnable ->
+            postDelayed(runnable, COLLAPSE_BUTTON_DELAY_MS)
+        }
+    }
+
+    private fun startCollapseButtonRevealAnimation() {
+        collapseButtonAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = COLLAPSE_BUTTON_ANIM_DURATION_MS
+            interpolator = stackInterpolator
+
+            addUpdateListener { animator ->
+                val progress = animator.animatedValue as Float
+                resetCollapseButtonVisuals(progress)
+                requestLayout()
+                invalidate()
+            }
+
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    collapseButtonAnimator = null
+                    isAnimating = false
+                    rebuildChildrenForCurrentState()
+                }
+            })
+
+            start()
+        }
+    }
+
+    private fun cancelAnimations() {
+        collapseButtonShowRunnable?.let(::removeCallbacks)
+        collapseButtonShowRunnable = null
+
+        stackAnimator?.removeAllListeners()
+        stackAnimator?.removeAllUpdateListeners()
+        stackAnimator?.cancel()
+        stackAnimator = null
+
+        collapseButtonAnimator?.removeAllListeners()
+        collapseButtonAnimator?.removeAllUpdateListeners()
+        collapseButtonAnimator?.cancel()
+        collapseButtonAnimator = null
+
+        isAnimating = false
+    }
+
+    private fun resetCollapseButtonVisuals(progress: Float) {
+        collapseButtonProgress = progress
+        collapseTextView.alpha = progress
+        val scale = 0.7f + ((1f - 0.7f) * progress)
+        collapseTextView.scaleX = scale
+        collapseTextView.scaleY = scale
+    }
+
+    private fun updateInteractionEnabled(enabled: Boolean) {
+        isEnabled = enabled
+        collapseTextView.isEnabled = enabled
+
+        for (index in 0 until childCount) {
+            getChildAt(index).isEnabled = enabled
+        }
+    }
+
+    private fun calculateTotalDuration(noteCount: Int): Long {
+        return (BASE_DURATION_MS + noteCount * STEP_DURATION_MS)
+            .coerceAtMost(MAX_DURATION_MS)
+    }
+
+    private fun lerp(start: Int, end: Int, progress: Float): Int {
+        return (start + ((end - start) * progress)).roundToInt()
     }
 
     private fun createNoteView(
@@ -132,15 +443,21 @@ class NoteStackView @JvmOverloads constructor(
             setNote(note)
 
             onNoteClick = { clickedNote ->
-                when {
-                    !isExpanded && allNotes.size > 1 && mode == NoteViewMode.HEADER_ONLY -> expand()
-                    else -> this@NoteStackView.onNoteClick?.invoke(clickedNote)
+                if (!isAnimating) {
+                    when {
+                        !isExpanded && allNotes.size > 1 && mode == NoteViewMode.HEADER_ONLY -> expand()
+                        else -> this@NoteStackView.onNoteClick?.invoke(clickedNote)
+                    }
                 }
             }
 
-            onNoteChanged = { updatedNote ->
-                updateInternalNote(updatedNote)
-                this@NoteStackView.onNoteChanged?.invoke(updatedNote)
+            onNoteLongClick = { pressedNote ->
+                if (!isAnimating && !pressedNote.isRead) {
+                    val updatedNote = pressedNote.copy(isRead = true)
+                    updateInternalNote(updatedNote)
+                    setNote(updatedNote)
+                    this@NoteStackView.onNoteChanged?.invoke(updatedNote)
+                }
             }
         }
     }
@@ -173,16 +490,32 @@ class NoteStackView @JvmOverloads constructor(
 
         var totalHeight = paddingTop + paddingBottom
 
-        if (isExpanded) {
+        if (isAnimating) {
+            for (index in 0 until childCount) {
+                val child = getChildAt(index)
+
+                if (child === collapseTextView) {
+                    child.measure(collapseWidthSpec(contentWidth), childHeightSpec)
+                } else {
+                    child.measure(childWidthSpec, childHeightSpec)
+                }
+            }
+
+            totalHeight += animatedHeights.sum()
+            totalHeight += animatedGaps.sum()
+
+            if (allNotes.size > 1) {
+                totalHeight += (stackSpacingPx * collapseButtonProgress).roundToInt()
+                totalHeight += (collapseTextView.measuredHeight * collapseButtonProgress).roundToInt()
+            }
+        } else if (isExpanded) {
             var contentHeight = 0
 
             for (i in 0 until childCount) {
                 val child = getChildAt(i)
 
                 if (child === collapseTextView) {
-                    val collapseWidthSpec = MeasureSpec.makeMeasureSpec(contentWidth, MeasureSpec.AT_MOST)
-                    val collapseHeightSpec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
-                    child.measure(collapseWidthSpec, collapseHeightSpec)
+                    child.measure(collapseWidthSpec(contentWidth), childHeightSpec)
                 } else {
                     child.measure(childWidthSpec, childHeightSpec)
                 }
@@ -231,7 +564,38 @@ class NoteStackView @JvmOverloads constructor(
         val left = paddingLeft
         val right = width - paddingRight
 
-        if (isExpanded) {
+        if (isAnimating) {
+            var currentTop = paddingTop
+
+            animatedNotes.forEachIndexed { index, item ->
+                currentTop += animatedGaps.getOrElse(index) { 0 }
+                val childHeight = animatedHeights.getOrElse(index) { 0 }
+
+                item.view.layout(
+                    left,
+                    currentTop,
+                    right,
+                    currentTop + childHeight
+                )
+
+                currentTop += childHeight
+            }
+
+            if (allNotes.size > 1) {
+                val buttonSpacing = (stackSpacingPx * collapseButtonProgress).roundToInt()
+                currentTop += buttonSpacing
+
+                val childRight = width - paddingRight
+                val childLeft = childRight - collapseTextView.measuredWidth
+
+                collapseTextView.layout(
+                    childLeft,
+                    currentTop,
+                    childRight,
+                    currentTop + collapseTextView.measuredHeight
+                )
+            }
+        } else if (isExpanded) {
             var currentTop = paddingTop
 
             for (i in 0 until childCount) {
@@ -298,5 +662,9 @@ class NoteStackView @JvmOverloads constructor(
 
     override fun checkLayoutParams(p: LayoutParams?): Boolean {
         return p is MarginLayoutParams
+    }
+
+    private fun collapseWidthSpec(contentWidth: Int): Int {
+        return MeasureSpec.makeMeasureSpec(contentWidth, MeasureSpec.AT_MOST)
     }
 }

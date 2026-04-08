@@ -10,6 +10,7 @@ import com.example.noteslist.presentation.editor.NoteEditorMode
 import com.example.noteslist.presentation.editor.NoteEditorUiState
 import com.example.noteslist.presentation.navigation.NoteNavArg
 import com.example.noteslist.presentation.ui.mapper.NotesListAssembler
+import com.example.noteslist.presentation.ui.view.note.model.NoteUiModel
 import java.time.LocalDateTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -46,6 +47,11 @@ class NotesViewModel(
 
     fun onNoteClick(note: NoteNavArg) {
         requestEditorAction(PendingEditorAction.OpenEdit(note))
+    }
+
+    fun onNoteChanged(note: NoteUiModel) {
+        updateNoteUseCase(note.toDomain())
+        loadNotes()
     }
 
     fun onTitleChanged(title: String) {
@@ -301,6 +307,16 @@ class NotesViewModel(
             isRead = isRead,
             createdAt = createdAt,
             mode = mode
+        )
+
+    private fun NoteUiModel.toDomain(): Note =
+        Note(
+            id = id,
+            title = title,
+            text = body,
+            createdAt = createdAt,
+            isRead = isRead,
+            isImportant = isImportant
         )
 
     private fun EditorPaneState.uiStateOrNull(): NoteEditorUiState? =

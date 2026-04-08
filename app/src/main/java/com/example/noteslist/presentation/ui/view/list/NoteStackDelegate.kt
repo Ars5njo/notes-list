@@ -7,7 +7,8 @@ import com.example.noteslist.presentation.ui.view.note.NoteStackView
 import com.example.noteslist.presentation.ui.view.note.model.NoteUiModel
 
 class NoteStackDelegate(
-    private val onNoteClick: (NoteUiModel) -> Unit
+    private val onNoteClick: (NoteUiModel) -> Unit,
+    private val onNoteChanged: (NoteUiModel) -> Unit
 ) : NotesAdapterDelegate {
 
     override fun isForViewType(item: NotesListItem): Boolean {
@@ -21,7 +22,7 @@ class NoteStackDelegate(
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
         }
-        return NoteStackViewHolder(stackView, onNoteClick)
+        return NoteStackViewHolder(stackView, onNoteClick, onNoteChanged)
     }
 
     override fun onBindViewHolder(
@@ -35,11 +36,13 @@ class NoteStackDelegate(
 
     private class NoteStackViewHolder(
         private val noteStackView: NoteStackView,
-        private val onNoteClick: (NoteUiModel) -> Unit
+        private val onNoteClick: (NoteUiModel) -> Unit,
+        private val onNoteChanged: (NoteUiModel) -> Unit
     ) : RecyclerView.ViewHolder(noteStackView) {
 
         fun bind(item: NotesListItem.NoteStackItem) {
             noteStackView.onNoteClick = onNoteClick
+            noteStackView.onNoteChanged = onNoteChanged
             noteStackView.setNotes(item.notes)
         }
     }

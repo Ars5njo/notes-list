@@ -35,6 +35,7 @@ class NoteView @JvmOverloads constructor(
     private var currentModel: NoteUiModel? = null
 
     var onNoteClick: ((NoteUiModel) -> Unit)? = null
+    var onNoteLongClick: ((NoteUiModel) -> Unit)? = null
     var onReadChanged: ((Boolean) -> Unit)? = null
     var onNoteChanged: ((NoteUiModel) -> Unit)? = null
 
@@ -158,6 +159,12 @@ class NoteView @JvmOverloads constructor(
             currentModel?.let { model ->
                 onNoteClick?.invoke(model)
             }
+        }
+
+        setOnLongClickListener {
+            val model = currentModel ?: return@setOnLongClickListener false
+            onNoteLongClick?.invoke(model)
+            onNoteLongClick != null
         }
     }
 
