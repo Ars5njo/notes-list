@@ -38,7 +38,10 @@ class NotesListFragment : Fragment(R.layout.fragment_notes_list) {
             delegates = listOf(
                 ImportantNoteDelegate(::openEditNoteScreen),
                 DateSeparatorDelegate(),
-                NoteStackDelegate(::openEditNoteScreen)
+                NoteStackDelegate(
+                    onNoteClick = ::openEditNoteScreen,
+                    onNoteChanged = viewModel::onNoteChanged
+                )
             )
         )
     }
