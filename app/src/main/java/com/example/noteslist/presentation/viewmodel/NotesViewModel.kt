@@ -2,43 +2,76 @@ package com.example.noteslist.presentation.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.example.noteslist.di.AppDispatchers
 import com.example.noteslist.domain.model.Note
+import com.example.noteslist.domain.model.StackSettings
 import com.example.noteslist.domain.usecase.CreateNoteUseCase
 import com.example.noteslist.domain.usecase.GetNotesUseCase
+import com.example.noteslist.domain.usecase.ObserveStackSettingsUseCase
+import com.example.noteslist.domain.usecase.SearchNotesUseCase
 import com.example.noteslist.domain.usecase.UpdateNoteUseCase
+import com.example.noteslist.domain.usecase.UpdateStackSettingsUseCase
+import com.example.noteslist.domain.validation.NoteTitleValidator
 import com.example.noteslist.presentation.editor.NoteEditorMode
 import com.example.noteslist.presentation.editor.NoteEditorUiState
 import com.example.noteslist.presentation.navigation.NoteNavArg
 import com.example.noteslist.presentation.ui.mapper.NotesListAssembler
+import com.example.noteslist.presentation.ui.view.list.model.NotesListItem
 import com.example.noteslist.presentation.ui.view.note.model.NoteUiModel
 import java.time.LocalDateTime
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val EMPTY_NOTE_ID = 0L
+private const val SEARCH_DEBOUNCE_MS = 350L
+private const val MIN_SHIMMER_DURATION_MS = 500L
 
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class NotesViewModel(
     private val getNotesUseCase: GetNotesUseCase,
     private val createNoteUseCase: CreateNoteUseCase,
     private val updateNoteUseCase: UpdateNoteUseCase,
-    private val notesListAssembler: NotesListAssembler
+    private val searchNotesUseCase: SearchNotesUseCase,
+    private val observeStackSettingsUseCase: ObserveStackSettingsUseCase,
+    private val updateStackSettingsUseCase: UpdateStackSettingsUseCase,
+    private val notesListAssembler: NotesListAssembler,
+    private val noteTitleValidator: NoteTitleValidator,
+    private val dispatchers: AppDispatchers
 ) : ViewModel() {
+
+    private val viewModelJob = SupervisorJob()
+    private val viewModelScope = CoroutineScope(dispatchers.main + viewModelJob)
 
     private val mutableScreenState = MutableStateFlow(NotesScreenState())
     val screenState: StateFlow<NotesScreenState> = mutableScreenState.asStateFlow()
 
+    private val searchQuery = MutableStateFlow("")
+    private val titleValidationRequests = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    private val minInitialLoadingDone = MutableStateFlow(!getNotesUseCase.shouldShowInitialShimmer)
+
     private var pendingEditorAction: PendingEditorAction? = null
 
     init {
-        loadNotes()
-    }
-
-    fun loadNotes() {
-        val notes = getNotesUseCase()
-        mutableScreenState.value = mutableScreenState.value.copy(
-            items = notesListAssembler.assemble(notes)
-        )
+        observeNotesScreen()
+        observeTitleValidation()
+        startInitialShimmerTimer()
     }
 
     fun onCreateNoteClick() {
@@ -50,8 +83,32 @@ class NotesViewModel(
     }
 
     fun onNoteChanged(note: NoteUiModel) {
-        updateNoteUseCase(note.toDomain())
-        loadNotes()
+        viewModelScope.launch {
+            updateNoteUseCase(note.toDomain())
+        }
+    }
+
+    fun onSearchQueryChanged(query: String) {
+        if (searchQuery.value == query) {
+            return
+        }
+
+        searchQuery.value = query
+        mutableScreenState.update { currentState ->
+            currentState.copy(searchQuery = query)
+        }
+    }
+
+    fun onStackSpacingChanged(stackSpacingDp: Int) {
+        viewModelScope.launch {
+            updateStackSettingsUseCase.updateStackSpacing(stackSpacingDp)
+        }
+    }
+
+    fun onStackMaxVisibleChanged(stackMaxVisible: Int) {
+        viewModelScope.launch {
+            updateStackSettingsUseCase.updateStackMaxVisible(stackMaxVisible)
+        }
     }
 
     fun onTitleChanged(title: String) {
@@ -61,6 +118,7 @@ class NotesViewModel(
                 titleError = false
             )
         }
+        titleValidationRequests.tryEmit(title)
     }
 
     fun onContentChanged(content: String) {
@@ -86,43 +144,57 @@ class NotesViewModel(
         val uiState = currentEditorState.uiStateOrNull() ?: return
         val trimmedTitle = uiState.title.trim()
 
-        if (trimmedTitle.isBlank()) {
-            updateEditorUiState { currentState ->
-                currentState.copy(titleError = true)
-            }
-            return
-        }
-
-        when (uiState.mode) {
-            NoteEditorMode.CREATE -> {
-                createNoteUseCase(
-                    Note(
-                        id = EMPTY_NOTE_ID,
-                        title = trimmedTitle,
-                        text = uiState.content,
-                        createdAt = LocalDateTime.now(),
-                        isRead = false,
-                        isImportant = uiState.isImportant
-                    )
-                )
+        when {
+            trimmedTitle.isBlank() -> {
+                updateEditorUiState { currentState ->
+                    currentState.copy(titleError = true)
+                }
+                return
             }
 
-            NoteEditorMode.EDIT -> {
-                updateNoteUseCase(
-                    Note(
-                        id = requireNotNull(uiState.noteId),
-                        title = trimmedTitle,
-                        text = uiState.content,
-                        createdAt = requireNotNull(uiState.createdAt),
-                        isRead = uiState.isRead,
-                        isImportant = uiState.isImportant
-                    )
-                )
+            noteTitleValidator.isTooLong(uiState.title) -> {
+                updateEditorUiState { currentState ->
+                    currentState.copy(titleLengthError = true)
+                }
+                return
             }
         }
 
-        loadNotes()
-        closeEditor()
+        updateEditorUiState { currentState ->
+            currentState.copy(isSaving = true)
+        }
+
+        viewModelScope.launch {
+            when (uiState.mode) {
+                NoteEditorMode.CREATE -> {
+                    createNoteUseCase(
+                        Note(
+                            id = EMPTY_NOTE_ID,
+                            title = trimmedTitle,
+                            text = uiState.content,
+                            createdAt = LocalDateTime.now(),
+                            isRead = false,
+                            isImportant = uiState.isImportant
+                        )
+                    )
+                }
+
+                NoteEditorMode.EDIT -> {
+                    updateNoteUseCase(
+                        Note(
+                            id = requireNotNull(uiState.noteId),
+                            title = trimmedTitle,
+                            text = uiState.content,
+                            createdAt = requireNotNull(uiState.createdAt),
+                            isRead = uiState.isRead,
+                            isImportant = uiState.isImportant
+                        )
+                    )
+                }
+            }
+
+            closeEditor()
+        }
     }
 
     fun onEditorBackClick() {
@@ -135,30 +207,30 @@ class NotesViewModel(
             return
         }
 
-        mutableScreenState.value = mutableScreenState.value.copy(
-            showExitDialog = true
-        )
+        mutableScreenState.update { currentState ->
+            currentState.copy(showExitDialog = true)
+        }
     }
 
     fun onExitDialogDismissed() {
-        mutableScreenState.value = mutableScreenState.value.copy(
-            showExitDialog = false
-        )
+        mutableScreenState.update { currentState ->
+            currentState.copy(showExitDialog = false)
+        }
     }
 
     fun onDiscardChangesDialogDismissed() {
         pendingEditorAction = null
-        mutableScreenState.value = mutableScreenState.value.copy(
-            showDiscardChangesDialog = false
-        )
+        mutableScreenState.update { currentState ->
+            currentState.copy(showDiscardChangesDialog = false)
+        }
     }
 
     fun onDiscardChangesConfirmed() {
         val action = pendingEditorAction
         pendingEditorAction = null
-        mutableScreenState.value = mutableScreenState.value.copy(
-            showDiscardChangesDialog = false
-        )
+        mutableScreenState.update { currentState ->
+            currentState.copy(showDiscardChangesDialog = false)
+        }
         applyPendingEditorAction(action)
     }
 
@@ -167,9 +239,9 @@ class NotesViewModel(
             return
         }
 
-        mutableScreenState.value = mutableScreenState.value.copy(
-            isFabVisible = false
-        )
+        mutableScreenState.update { currentState ->
+            currentState.copy(isFabVisible = false)
+        }
     }
 
     fun onListScrolledUp() {
@@ -177,18 +249,87 @@ class NotesViewModel(
             return
         }
 
-        mutableScreenState.value = mutableScreenState.value.copy(
-            isFabVisible = true
-        )
+        mutableScreenState.update { currentState ->
+            currentState.copy(isFabVisible = true)
+        }
+    }
+
+    override fun onCleared() {
+        viewModelScope.cancel()
+        super.onCleared()
+    }
+
+    private fun observeNotesScreen() {
+        val debouncedSearchQuery = searchQuery
+            .debounce(SEARCH_DEBOUNCE_MS)
+            .map { query -> query.trim() }
+            .distinctUntilChanged()
+            .onStart { emit(searchQuery.value.trim()) }
+
+        viewModelScope.launch {
+            combine(
+                getNotesUseCase(),
+                debouncedSearchQuery,
+                observeStackSettingsUseCase(),
+                getNotesUseCase.isInitialLoading,
+                minInitialLoadingDone
+            ) { notes, query, stackSettings, isInitialLoading, isMinInitialLoadingDone ->
+                val filteredNotes = searchNotesUseCase(notes, query)
+                NotesContent(
+                    items = notesListAssembler.assemble(filteredNotes, stackSettings),
+                    stackSettings = stackSettings,
+                    isInitialLoading = getNotesUseCase.shouldShowInitialShimmer &&
+                        (isInitialLoading || !isMinInitialLoadingDone)
+                )
+            }.collect { content ->
+                mutableScreenState.update { currentState ->
+                    currentState.copy(
+                        items = content.items,
+                        stackSettings = content.stackSettings,
+                        isInitialLoading = content.isInitialLoading
+                    )
+                }
+            }
+        }
+    }
+
+    private fun observeTitleValidation() {
+        viewModelScope.launch {
+            titleValidationRequests
+                .mapLatest { title ->
+                    withContext(dispatchers.default) {
+                        noteTitleValidator.isTooLong(title)
+                    }
+                }
+                .distinctUntilChanged()
+                .collect { isTitleTooLong ->
+                    updateEditorUiState { currentState ->
+                        currentState.copy(titleLengthError = isTitleTooLong)
+                    }
+                }
+        }
+    }
+
+    private fun startInitialShimmerTimer() {
+        if (!getNotesUseCase.shouldShowInitialShimmer) {
+            return
+        }
+
+        viewModelScope.launch {
+            delay(MIN_SHIMMER_DURATION_MS)
+            minInitialLoadingDone.value = true
+        }
     }
 
     private fun requestCloseEditor() {
         if (hasUnsavedChanges()) {
             pendingEditorAction = PendingEditorAction.Close
-            mutableScreenState.value = mutableScreenState.value.copy(
-                showDiscardChangesDialog = true,
-                showExitDialog = false
-            )
+            mutableScreenState.update { currentState ->
+                currentState.copy(
+                    showDiscardChangesDialog = true,
+                    showExitDialog = false
+                )
+            }
             return
         }
 
@@ -202,10 +343,12 @@ class NotesViewModel(
 
         if (hasUnsavedChanges()) {
             pendingEditorAction = action
-            mutableScreenState.value = mutableScreenState.value.copy(
-                showDiscardChangesDialog = true,
-                showExitDialog = false
-            )
+            mutableScreenState.update { currentState ->
+                currentState.copy(
+                    showDiscardChangesDialog = true,
+                    showExitDialog = false
+                )
+            }
             return
         }
 
@@ -233,33 +376,41 @@ class NotesViewModel(
     }
 
     private fun openCreateEditor() {
-        mutableScreenState.value = mutableScreenState.value.copy(
-            editorPaneState = EditorPaneState.Create(),
-            showExitDialog = false,
-            showDiscardChangesDialog = false
-        )
+        mutableScreenState.update { currentState ->
+            currentState.copy(
+                editorPaneState = EditorPaneState.Create(),
+                showExitDialog = false,
+                showDiscardChangesDialog = false
+            )
+        }
+        titleValidationRequests.tryEmit("")
     }
 
     private fun openEditEditor(note: NoteNavArg) {
         val uiState = note.toEditorUiState()
-        mutableScreenState.value = mutableScreenState.value.copy(
-            editorPaneState = EditorPaneState.Edit(
-                noteId = note.id,
-                uiState = uiState,
-                initialState = uiState.toSnapshot()
-            ),
-            showExitDialog = false,
-            showDiscardChangesDialog = false
-        )
+        mutableScreenState.update { currentState ->
+            currentState.copy(
+                editorPaneState = EditorPaneState.Edit(
+                    noteId = note.id,
+                    uiState = uiState,
+                    initialState = uiState.toSnapshot()
+                ),
+                showExitDialog = false,
+                showDiscardChangesDialog = false
+            )
+        }
+        titleValidationRequests.tryEmit(uiState.title)
     }
 
     private fun closeEditor() {
         pendingEditorAction = null
-        mutableScreenState.value = mutableScreenState.value.copy(
-            editorPaneState = EditorPaneState.Closed,
-            showExitDialog = false,
-            showDiscardChangesDialog = false
-        )
+        mutableScreenState.update { currentState ->
+            currentState.copy(
+                editorPaneState = EditorPaneState.Closed,
+                showExitDialog = false,
+                showDiscardChangesDialog = false
+            )
+        }
     }
 
     private fun hasUnsavedChanges(): Boolean {
@@ -271,20 +422,19 @@ class NotesViewModel(
     }
 
     private fun updateEditorUiState(transform: (NoteEditorUiState) -> NoteEditorUiState) {
-        val currentState = mutableScreenState.value
-        val editorState = currentState.editorPaneState
-        val currentUiState = editorState.uiStateOrNull() ?: return
-        val updatedUiState = transform(currentUiState)
+        mutableScreenState.update { currentState ->
+            val editorState = currentState.editorPaneState
+            val currentUiState = editorState.uiStateOrNull() ?: return@update currentState
+            val updatedUiState = transform(currentUiState)
 
-        val updatedEditorState = when (editorState) {
-            EditorPaneState.Closed -> EditorPaneState.Closed
-            is EditorPaneState.Create -> editorState.copy(uiState = updatedUiState)
-            is EditorPaneState.Edit -> editorState.copy(uiState = updatedUiState)
+            val updatedEditorState = when (editorState) {
+                EditorPaneState.Closed -> EditorPaneState.Closed
+                is EditorPaneState.Create -> editorState.copy(uiState = updatedUiState)
+                is EditorPaneState.Edit -> editorState.copy(uiState = updatedUiState)
+            }
+
+            currentState.copy(editorPaneState = updatedEditorState)
         }
-
-        mutableScreenState.value = currentState.copy(
-            editorPaneState = updatedEditorState
-        )
     }
 
     private fun NoteNavArg.toEditorUiState(): NoteEditorUiState =
@@ -336,6 +486,12 @@ class NotesViewModel(
     private fun EditorPaneState.isOpen(): Boolean =
         this != EditorPaneState.Closed
 
+    private data class NotesContent(
+        val items: List<NotesListItem>,
+        val stackSettings: StackSettings,
+        val isInitialLoading: Boolean
+    )
+
     private sealed interface PendingEditorAction {
         data object Close : PendingEditorAction
         data object OpenCreate : PendingEditorAction
@@ -347,7 +503,12 @@ class NotesViewModelFactory(
     private val getNotesUseCase: GetNotesUseCase,
     private val createNoteUseCase: CreateNoteUseCase,
     private val updateNoteUseCase: UpdateNoteUseCase,
-    private val notesListAssembler: NotesListAssembler
+    private val searchNotesUseCase: SearchNotesUseCase,
+    private val observeStackSettingsUseCase: ObserveStackSettingsUseCase,
+    private val updateStackSettingsUseCase: UpdateStackSettingsUseCase,
+    private val notesListAssembler: NotesListAssembler,
+    private val noteTitleValidator: NoteTitleValidator,
+    private val dispatchers: AppDispatchers
 ) : ViewModelProvider.Factory {
 
     @Suppress("UNCHECKED_CAST")
@@ -357,7 +518,12 @@ class NotesViewModelFactory(
                 getNotesUseCase = getNotesUseCase,
                 createNoteUseCase = createNoteUseCase,
                 updateNoteUseCase = updateNoteUseCase,
-                notesListAssembler = notesListAssembler
+                searchNotesUseCase = searchNotesUseCase,
+                observeStackSettingsUseCase = observeStackSettingsUseCase,
+                updateStackSettingsUseCase = updateStackSettingsUseCase,
+                notesListAssembler = notesListAssembler,
+                noteTitleValidator = noteTitleValidator,
+                dispatchers = dispatchers
             ) as T
         }
 

@@ -4,6 +4,8 @@
 
     <string name="note_stack_collapse">Свернуть</string>
     <string name="note_list_add_note">Создать заметку</string>
+    <string name="note_list_search_hint">Поиск по заголовку</string>
+    <string name="note_list_settings">Настройки списка</string>
 
     <string name="note_editor_create_screen_title">Новая заметка</string>
     <string name="note_editor_edit_screen_title">Редактирование заметки</string>
@@ -15,8 +17,14 @@
     <string name="note_editor_add_action">Добавить</string>
     <string name="note_editor_save_action">Сохранить</string>
     <string name="note_editor_title_error">необходимо заполнить</string>
+    <string name="note_editor_title_length_error">Слишком длинный заголовок, нужно сократить</string>
     <string name="note_editor_created_at_value">Создана: %1$s</string>
     <string name="note_editor_placeholder">Выберите заметку слева или создайте новую через кнопку добавления.</string>
+
+    <string name="stack_settings_title">Настройки списка</string>
+    <string name="stack_settings_spacing_value">Расстояние между заметками: %1$d dp</string>
+    <string name="stack_settings_max_visible_value">Видимых заметок в стопке: %1$d</string>
+    <string name="stack_settings_done">Готово</string>
 
     <string name="notes_discard_changes_dialog_title">Потерять изменения?</string>
     <string name="notes_discard_changes_dialog_message">Несохраненные изменения будут потеряны.</string>

@@ -1,5 +1,6 @@
 package com.example.noteslist.presentation.viewmodel
 
+import com.example.noteslist.domain.model.StackSettings
 import com.example.noteslist.presentation.editor.NoteEditorMode
 import com.example.noteslist.presentation.editor.NoteEditorUiState
 import com.example.noteslist.presentation.ui.view.list.model.NotesListItem
@@ -7,6 +8,9 @@ import java.time.LocalDateTime
 
 data class NotesScreenState(
     val items: List<NotesListItem> = emptyList(),
+    val searchQuery: String = "",
+    val isInitialLoading: Boolean = false,
+    val stackSettings: StackSettings = StackSettings(),
     val isFabVisible: Boolean = true,
     val editorPaneState: EditorPaneState = EditorPaneState.Closed,
     val showExitDialog: Boolean = false,

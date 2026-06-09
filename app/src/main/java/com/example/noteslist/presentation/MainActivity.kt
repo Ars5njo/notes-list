@@ -11,8 +11,8 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import com.example.noteslist.di.NoteComponent
 import com.example.noteslist.R
+import com.example.noteslist.di.appComponent
 import com.example.noteslist.presentation.viewmodel.NotesScreenState
 import com.example.noteslist.presentation.viewmodel.NotesViewModel
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 class MainActivity : AppCompatActivity() {
 
     private val component by lazy(LazyThreadSafetyMode.NONE) {
-        NoteComponent.provide()
+        appComponent.activityComponent()
     }
 
     private val viewModel by lazy(LazyThreadSafetyMode.NONE) {

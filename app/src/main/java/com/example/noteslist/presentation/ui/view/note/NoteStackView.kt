@@ -106,6 +106,22 @@ class NoteStackView @JvmOverloads constructor(
         rebuildChildrenForCurrentState()
     }
 
+    fun setStackSettings(
+        stackSpacingDp: Int,
+        stackMaxVisible: Int
+    ) {
+        val newStackSpacingPx = dp(stackSpacingDp)
+        val newStackMaxVisible = stackMaxVisible.coerceAtLeast(1)
+
+        if (stackSpacingPx == newStackSpacingPx && this.stackMaxVisible == newStackMaxVisible) {
+            return
+        }
+
+        stackSpacingPx = newStackSpacingPx
+        this.stackMaxVisible = newStackMaxVisible
+        rebuildChildrenForCurrentState()
+    }
+
     fun expand() {
         if (isExpanded || isAnimating || allNotes.size <= 1) return
         if (measuredWidth == 0) {

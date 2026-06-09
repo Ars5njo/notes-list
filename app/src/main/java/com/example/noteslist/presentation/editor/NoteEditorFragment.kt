@@ -16,15 +16,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
-import com.example.noteslist.di.NoteComponent
 import com.example.noteslist.R
+import com.example.noteslist.di.appComponent
 import com.example.noteslist.presentation.viewmodel.EditorPaneState
 import com.example.noteslist.presentation.viewmodel.NotesViewModel
 
 class NoteEditorFragment : Fragment() {
 
     private val component by lazy(LazyThreadSafetyMode.NONE) {
-        NoteComponent.provide()
+        requireContext().appComponent.noteEditorComponent()
     }
 
     private val viewModel by activityViewModels<NotesViewModel> {
