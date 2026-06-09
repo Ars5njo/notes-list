@@ -43,6 +43,10 @@ class NoteStackDelegate(
         fun bind(item: NotesListItem.NoteStackItem) {
             noteStackView.onNoteClick = onNoteClick
             noteStackView.onNoteChanged = onNoteChanged
+            noteStackView.setStackSettings(
+                stackSpacingDp = item.stackSpacingDp,
+                stackMaxVisible = item.stackMaxVisible
+            )
             noteStackView.setNotes(item.notes)
         }
     }

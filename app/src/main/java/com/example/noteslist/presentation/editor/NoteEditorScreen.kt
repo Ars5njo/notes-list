@@ -75,12 +75,17 @@ fun NoteEditorScreen(
                 onValueChange = onTitleChanged,
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                isError = uiState.titleError,
+                isError = uiState.titleError || uiState.titleLengthError,
                 label = {
                     Text(text = stringResource(R.string.note_editor_title_label))
                 },
                 supportingText = {
-                    if (uiState.titleError) {
+                    if (uiState.titleLengthError) {
+                        Text(
+                            text = stringResource(R.string.note_editor_title_length_error),
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    } else if (uiState.titleError) {
                         Text(
                             text = stringResource(R.string.note_editor_title_error),
                             color = MaterialTheme.colorScheme.error
@@ -123,7 +128,8 @@ fun NoteEditorScreen(
 
             Button(
                 onClick = onSaveClick,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !uiState.isSaving
             ) {
                 Text(
                     text = stringResource(

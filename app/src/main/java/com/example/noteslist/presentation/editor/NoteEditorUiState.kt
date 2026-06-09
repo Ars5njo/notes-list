@@ -10,5 +10,7 @@ data class NoteEditorUiState(
     val isRead: Boolean = false,
     val createdAt: LocalDateTime? = null,
     val mode: NoteEditorMode = NoteEditorMode.CREATE,
-    val titleError: Boolean = false
+    val titleError: Boolean = false,
+    val titleLengthError: Boolean = false,
+    val isSaving: Boolean = false
 )

@@ -7,7 +7,7 @@ class UpdateNoteUseCase(
     private val repository: NotesRepository
 ) {
 
-    operator fun invoke(note: Note) {
+    suspend operator fun invoke(note: Note) {
         repository.update(note)
     }
 }

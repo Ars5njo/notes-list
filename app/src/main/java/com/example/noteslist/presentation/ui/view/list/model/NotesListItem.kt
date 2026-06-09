@@ -13,6 +13,8 @@ sealed interface NotesListItem {
     ) : NotesListItem
 
     data class NoteStackItem(
-        val notes: List<NoteUiModel>
+        val notes: List<NoteUiModel>,
+        val stackSpacingDp: Int,
+        val stackMaxVisible: Int
     ) : NotesListItem
 }

@@ -7,5 +7,5 @@ class CreateNoteUseCase(
     private val repository: NotesRepository
 ) {
 
-    operator fun invoke(note: Note): Note = repository.create(note)
+    suspend operator fun invoke(note: Note): Note = repository.create(note)
 }
